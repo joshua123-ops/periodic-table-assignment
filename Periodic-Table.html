@@ -1,0 +1,540 @@
+<!doctype html>
+<html>
+  <head>
+    <title>three.js css3d - data table</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0"
+    />
+
+    <script>
+      // Login guard: bounce back to login.html if no session token
+      const currentUser = sessionStorage.getItem("loggedInUser");
+      if (!currentUser) {
+        window.location.replace("login.html");
+      }
+    </script>
+
+    <style>
+      body {
+        background-color: #000000;
+        margin: 0;
+        overflow: hidden;
+      }
+
+      a {
+        color: #8ff;
+      }
+
+      #menu {
+        position: absolute;
+        bottom: 20px;
+        width: 100%;
+        text-align: center;
+      }
+
+      .element {
+        width: 120px;
+        height: 160px;
+        font-family: Helvetica, sans-serif;
+        text-align: center;
+        line-height: normal;
+        cursor: default;
+        border-radius: 4px;
+        transition:
+          opacity 0.4s ease,
+          transform 0.4s ease;
+      }
+
+      .element .number {
+        position: absolute;
+        top: 10px;
+        right: 15px;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.9);
+      }
+
+      .element .symbol {
+        position: absolute;
+        top: 40px;
+        left: 0px;
+        right: 0px;
+        font-size: 40px;
+        font-weight: bold;
+        color: rgba(255, 255, 255, 0.9);
+        text-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+      }
+
+      .element .details {
+        position: absolute;
+        bottom: 15px;
+        left: 0px;
+        right: 0px;
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.9);
+        padding: 0 5px;
+      }
+
+      .element.dimmed {
+        opacity: 0.08;
+      }
+
+      .element.spotlighted {
+        transform: scale(1.08);
+      }
+
+      button {
+        color: rgba(127, 255, 255, 0.75);
+        background: transparent;
+        outline: 1px solid rgba(127, 255, 255, 0.75);
+        border: 0px;
+        padding: 10px 15px;
+        margin: 0 10px;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background-color: rgba(0, 255, 255, 0.5);
+      }
+
+      button:active {
+        color: #000000;
+        background-color: rgba(0, 255, 255, 0.75);
+      }
+
+      #legend {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        background: rgba(20, 20, 20, 0.7);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-family: Helvetica, sans-serif;
+        color: #fff;
+        z-index: 10;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 4px;
+        font-size: 13px;
+        cursor: pointer;
+        border-radius: 4px;
+        transition: background 0.2s ease;
+      }
+
+      .legend-item:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .legend-item.active {
+        background: rgba(255, 255, 255, 0.18);
+        font-weight: bold;
+      }
+
+      .legend-item .swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        display: inline-block;
+      }
+
+      .legend-item .count {
+        margin-left: auto;
+        opacity: 0.8;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- <div id="info">
+      <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>
+      css3d - data table.
+    </div> -->
+
+    <div id="container"></div>
+
+    <div id="menu">
+      <button id="table">TABLE</button>
+      <button id="sphere">SPHERE</button>
+      <button id="helix">HELIX</button>
+      <button id="grid">GRID</button>
+    </div>
+
+    <div id="legend">
+      <div class="legend-item" data-filter="all">
+        <span
+          class="swatch"
+          style="background: rgba(255, 255, 255, 0.6)"
+        ></span>
+        All <span class="count" id="count-all">0</span>
+      </div>
+      <div class="legend-item" data-filter="red">
+        <span class="swatch" style="background: rgba(239, 48, 34, 1)"></span>
+        &lt; 100K <span class="count" id="count-red">0</span>
+      </div>
+      <div class="legend-item" data-filter="orange">
+        <span class="swatch" style="background: rgba(255, 140, 0, 1)"></span>
+        100K–200K <span class="count" id="count-orange">0</span>
+      </div>
+      <div class="legend-item" data-filter="green">
+        <span class="swatch" style="background: rgba(58, 159, 72, 1)"></span>
+        &gt; 200K <span class="count" id="count-green">0</span>
+      </div>
+    </div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+
+    <script type="module">
+      import * as THREE from "three";
+      import TWEEN from "three/addons/libs/tween.module.js";
+      import { TrackballControls } from "three/addons/controls/TrackballControls.js";
+      import {
+        CSS3DRenderer,
+        CSS3DObject,
+      } from "three/addons/renderers/CSS3DRenderer.js";
+
+      // ==========================================
+      // GOOGLE SHEETS API CONFIGURATION
+      // ==========================================
+      const SPREADSHEET_ID = "1CXL8VAwRo1p2GICsT3URU7AgbWr7dB7jBcxsWCo0r3s";
+      const API_KEY = "AIzaSyCGpqQDBKHIh8K4n1uf8_3Fh6NfEIyt4ls";
+      const RANGE = "'Data Template'";
+
+      // Table layout size (per assignment spec: Image B)
+      const TABLE_COLS = 20;
+      const TABLE_ROWS = 10;
+
+      let camera, scene, renderer;
+      let controls;
+
+      const objects = [];
+      const targets = { table: [], sphere: [], helix: [], grid: [] };
+
+      // Fetch the Google Sheets Data
+      async function loadData() {
+        const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(RANGE)}?key=${API_KEY}`;
+        try {
+          const response = await fetch(url);
+          const data = await response.json();
+
+          if (!response.ok || !data.values) {
+            console.error("Sheets API error response:", data);
+            alert(
+              "Sheets API error: " +
+                (data.error ? data.error.message : "no values returned"),
+            );
+            return;
+          }
+
+          let rows = data.values;
+          rows.shift(); // Remove the header row
+          init(rows);
+          animate();
+        } catch (error) {
+          console.error("Error fetching Google Sheets data: ", error);
+          alert("Failed to load data. Check console for details.");
+        }
+      }
+
+      loadData();
+
+      function init(dataRows) {
+        camera = new THREE.PerspectiveCamera(
+          40,
+          window.innerWidth / window.innerHeight,
+          1,
+          10000,
+        );
+        camera.position.z = 4500;
+
+        scene = new THREE.Scene();
+
+        const maxItems = dataRows.length;
+        const categoryCounts = { red: 0, orange: 0, green: 0 };
+
+        for (let i = 0; i < maxItems; i++) {
+          const row = dataRows[i];
+
+          const name = row[0] || "Unknown";
+          const photoUrl = row[1] || "";
+          const country = row[3] || "N/A";
+          const netWorthString = row[5] || "0";
+
+          let netWorthValue = parseFloat(
+            netWorthString.replace(/[^0-9.-]+/g, ""),
+          );
+          if (netWorthString.toUpperCase().includes("K")) {
+            netWorthValue *= 1000;
+          } else if (netWorthString.toUpperCase().includes("M")) {
+            netWorthValue *= 1000000;
+          }
+
+          const element = document.createElement("div");
+          element.className = "element";
+
+          let category;
+          if (netWorthValue < 100000) {
+            category = "red";
+            element.style.backgroundColor = "rgba(239, 48, 34, 0.8)";
+            element.style.border = "1px solid rgba(239, 48, 34, 1)";
+            element.style.boxShadow = "0px 0px 12px rgba(239, 48, 34, 0.6)";
+          } else if (netWorthValue >= 100000 && netWorthValue <= 200000) {
+            category = "orange";
+            element.style.backgroundColor = "rgba(255, 140, 0, 0.8)";
+            element.style.border = "1px solid rgba(255, 140, 0, 1)";
+            element.style.boxShadow = "0px 0px 12px rgba(255, 140, 0, 0.6)";
+          } else {
+            category = "green";
+            element.style.backgroundColor = "rgba(58, 159, 72, 0.8)";
+            element.style.border = "1px solid rgba(58, 159, 72, 1)";
+            element.style.boxShadow = "0px 0px 12px rgba(58, 159, 72, 0.6)";
+          }
+
+          element.dataset.category = category;
+          categoryCounts[category]++;
+
+          // Top Right Number
+          const number = document.createElement("div");
+          number.className = "number";
+          number.textContent = i + 1;
+          element.appendChild(number);
+
+          // INSERT PHOTO INSTEAD OF TEXT
+          if (photoUrl !== "") {
+            const img = document.createElement("img");
+            img.src = photoUrl;
+            img.style.position = "absolute";
+            img.style.top = "30px";
+            img.style.left = "50%";
+            img.style.transform = "translateX(-50%)";
+            img.style.width = "75px";
+            img.style.height = "75px";
+            img.style.objectFit = "cover";
+            img.style.border = "2px solid rgba(255,255,255,0.7)";
+            img.style.borderRadius = "4px";
+            element.appendChild(img);
+          } else {
+            const symbol = document.createElement("div");
+            symbol.className = "symbol";
+            symbol.textContent = name.charAt(0);
+            element.appendChild(symbol);
+          }
+
+          // Bottom text details
+          const details = document.createElement("div");
+          details.className = "details";
+          details.innerHTML =
+            "<strong>" +
+            name +
+            "</strong><br>" +
+            country +
+            "<br>" +
+            netWorthString;
+          element.appendChild(details);
+
+          const objectCSS = new CSS3DObject(element);
+          objectCSS.position.x = Math.random() * 4000 - 2000;
+          objectCSS.position.y = Math.random() * 4000 - 2000;
+          objectCSS.position.z = Math.random() * 4000 - 2000;
+          scene.add(objectCSS);
+
+          objects.push(objectCSS);
+
+          // 1. TABLE LAYOUT — strict 20 columns x 10 rows (req 7), filled left-to-right, top-to-bottom
+          const object = new THREE.Object3D();
+
+          const col = i % TABLE_COLS;
+          const tableRow = Math.floor(i / TABLE_COLS);
+
+          // Centered spacing: 20 cols wide, 10 rows tall
+          object.position.x = (col - (TABLE_COLS - 1) / 2) * 140;
+          object.position.y = -(tableRow - (TABLE_ROWS - 1) / 2) * 180;
+          object.position.z = 0;
+
+          targets.table.push(object);
+        }
+
+        // Fill in the legend counts
+        document.getElementById("count-all").textContent = objects.length;
+        document.getElementById("count-red").textContent = categoryCounts.red;
+        document.getElementById("count-orange").textContent =
+          categoryCounts.orange;
+        document.getElementById("count-green").textContent =
+          categoryCounts.green;
+
+        // Click handling for filtering/highlighting
+        const legendItems = document.querySelectorAll(".legend-item");
+        legendItems.forEach((item) => {
+          item.addEventListener("click", () => {
+            const filter = item.dataset.filter;
+
+            legendItems.forEach((li) => li.classList.remove("active"));
+            item.classList.add("active");
+
+            objects.forEach((obj) => {
+              const el = obj.element;
+              const cat = el.dataset.category;
+
+              if (filter === "all") {
+                el.classList.remove("dimmed", "spotlighted");
+              } else if (cat === filter) {
+                el.classList.remove("dimmed");
+                el.classList.add("spotlighted");
+              } else {
+                el.classList.add("dimmed");
+                el.classList.remove("spotlighted");
+              }
+            });
+          });
+        });
+
+        document
+          .querySelector('.legend-item[data-filter="all"]')
+          .classList.add("active");
+
+        // 2. SPHERE LAYOUT
+        const vector = new THREE.Vector3();
+        for (let i = 0, l = objects.length; i < l; i++) {
+          const phi = Math.acos(-1 + (2 * i) / l);
+          const theta = Math.sqrt(l * Math.PI) * phi;
+          const object = new THREE.Object3D();
+          object.position.setFromSphericalCoords(1000, phi, theta);
+          vector.copy(object.position).multiplyScalar(2);
+          object.lookAt(vector);
+          targets.sphere.push(object);
+        }
+
+        // 3. DOUBLE HELIX LAYOUT (req 8)
+        for (let i = 0, l = objects.length; i < l; i++) {
+          const strandOffset = i % 2 === 0 ? 0 : Math.PI;
+          const theta = i * 0.175 + Math.PI + strandOffset;
+          const y = -(Math.floor(i / 2) * 16) + 450;
+
+          const object = new THREE.Object3D();
+          object.position.setFromCylindricalCoords(900, theta, y);
+          vector.x = object.position.x * 2;
+          vector.y = object.position.y;
+          vector.z = object.position.z * 2;
+          object.lookAt(vector);
+          targets.helix.push(object);
+        }
+
+        // 4. GRID LAYOUT (req 9): 5 layers deep x 4 rows down x 10 across
+        for (let i = 0; i < objects.length; i++) {
+          const object = new THREE.Object3D();
+
+          const col = i % 10;
+          const row = Math.floor(i / 10) % 4;
+          const layer = Math.floor(i / 40); // 40 items per layer (10 * 4)
+
+          object.position.x = col * 400 - 1800;
+          object.position.y = -(row * 400) + 600;
+          object.position.z = layer * 1000 - 2000;
+
+          targets.grid.push(object);
+        }
+
+        // RENDERER SETUP
+        renderer = new CSS3DRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById("container").appendChild(renderer.domElement);
+
+        // CONTROLS SETUP
+        controls = new TrackballControls(camera, renderer.domElement);
+        controls.minDistance = 500;
+        controls.maxDistance = 6000;
+        controls.addEventListener("change", render);
+
+        // BUTTON EVENTS
+        const buttonTable = document.getElementById("table");
+        buttonTable.addEventListener("click", function () {
+          transform(targets.table, 2000);
+        });
+
+        const buttonSphere = document.getElementById("sphere");
+        buttonSphere.addEventListener("click", function () {
+          transform(targets.sphere, 2000);
+        });
+
+        const buttonHelix = document.getElementById("helix");
+        buttonHelix.addEventListener("click", function () {
+          transform(targets.helix, 2000);
+        });
+
+        const buttonGrid = document.getElementById("grid");
+        buttonGrid.addEventListener("click", function () {
+          transform(targets.grid, 2000);
+        });
+
+        // Init layout
+        transform(targets.table, 2000);
+        window.addEventListener("resize", onWindowResize);
+      }
+
+      function transform(targets, duration) {
+        TWEEN.removeAll();
+        for (let i = 0; i < objects.length; i++) {
+          const object = objects[i];
+          const target = targets[i];
+
+          new TWEEN.Tween(object.position)
+            .to(
+              {
+                x: target.position.x,
+                y: target.position.y,
+                z: target.position.z,
+              },
+              Math.random() * duration + duration,
+            )
+            .easing(TWEEN.Easing.Exponential.InOut)
+            .start();
+
+          new TWEEN.Tween(object.rotation)
+            .to(
+              {
+                x: target.rotation.x,
+                y: target.rotation.y,
+                z: target.rotation.z,
+              },
+              Math.random() * duration + duration,
+            )
+            .easing(TWEEN.Easing.Exponential.InOut)
+            .start();
+        }
+
+        new TWEEN.Tween(this)
+          .to({}, duration * 2)
+          .onUpdate(render)
+          .start();
+      }
+
+      function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        render();
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        TWEEN.update();
+        controls.update();
+      }
+
+      function render() {
+        renderer.render(scene, camera);
+      }
+    </script>
+  </body>
+</html>

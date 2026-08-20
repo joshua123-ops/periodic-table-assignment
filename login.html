@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Periodic Table Login</title>
+
+    <!-- Move the Google script up to the head -->
+
+    <style>
+      /* This centers the card in the absolute middle of the screen */
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: Arial, sans-serif;
+        background-color: #ffffff;
+      }
+
+      /* This styles the white box with the border and shadow */
+      .login-card {
+        border: 1px solid #e8e8e8;
+        border-radius: 8px;
+        padding: 60px 40px;
+        width: 450px;
+        text-align: center;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      }
+
+      .login-card h2 {
+        margin: 0 0 15px 0;
+        color: #444;
+        font-weight: normal;
+      }
+
+      .login-card p {
+        color: #888;
+        font-size: 14px;
+        margin: 0 0 35px 0;
+      }
+
+      /* This centers the Google button inside the card */
+      .button-container {
+        display: flex;
+        justify-content: center;
+      }
+    </style>
+
+    <script>
+      window.onload = function () {
+        google.accounts.id.initialize({
+          // Paste your Client ID right here!
+          client_id:
+            "469582608724-oq72epsknae8r7lmrlu7b0uf2ucrac42.apps.googleusercontent.com",
+          callback: handleCredentialResponse,
+        });
+
+        google.accounts.id.renderButton(
+          document.getElementById("google-signin-button"),
+          {
+            theme: "filled_blue",
+            size: "large",
+            shape: "rectangular",
+            width: 250,
+          },
+        );
+        google.accounts.id.prompt();
+      };
+
+      function handleCredentialResponse(response) {
+        console.log("Encoded JWT ID token: " + response.credential);
+
+        // match what Periodic-Table.html checks for
+        sessionStorage.setItem("loggedInUser", response.credential);
+
+        window.location.href = "Periodic-Table.html";
+        }
+    </script>
+  </head>
+
+  <body>
+    <!-- Everything is wrapped inside this login-container -->
+    <div class="login-card" id="login-container">
+      <h2>Welcome Back</h2>
+      <p>Lorem ipsum dolor sit amet, consectetuer adipiscing elit</p>
+
+      <div class="button-container">
+        <!-- The button generates here -->
+        <div id="google-signin-button"></div>
+      </div>
+    </div>
+  </body>
+</html>
